@@ -294,12 +294,21 @@ func (r *clientRouter) addRoute(name string, routes []net.IPNet, conn io.ReadWri
 func (r *clientRouter) findConn(dst net.IP) (io.Writer, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	var bestConn io.Writer
+	bestOnes := -1
 	for _, re := range r.routes {
 		for _, route := range re.routes {
 			if route.Contains(dst) {
-				return re.conn, nil
+				ones, _ := route.Mask.Size()
+				if ones > bestOnes {
+					bestOnes = ones
+					bestConn = re.conn
+				}
 			}
 		}
+	}
+	if bestConn != nil {
+		return bestConn, nil
 	}
 	return nil, fmt.Errorf("no route found for destination %s", dst)
 }
@@ -321,7 +330,6 @@ func (r *clientRouter) removeConnRoute(conn io.Writer) {
 	for name, re := range r.routes {
 		if re.conn == conn {
 			delete(r.routes, name)
-			return
 		}
 	}
 }
